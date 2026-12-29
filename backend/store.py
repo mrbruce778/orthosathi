@@ -38,7 +38,13 @@ def db(owner):
     if DSN:
         import psycopg
 
-        with psycopg.connect(DSN) as c:
+        # Render's original connection URL references a dashboard secret file.
+        # Use the public CA shipped with the image for that specific setting.
+        dsn = DSN.replace(
+            "sslrootcert=/etc/secrets/prod-ca-2021.crt",
+            f"sslrootcert={Path(__file__).with_name('supabase-ca.crt')}",
+        )
+        with psycopg.connect(dsn) as c:
             c.execute("SELECT set_config('app.subject',%s,true)", (owner,))
             yield lambda q, p=(): c.execute(q.replace("?", "%s"), p)
     else:
