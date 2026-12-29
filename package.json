@@ -1,0 +1,42 @@
+{
+  "name": "orthosathi",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "demo": "node scripts/setup-demo.mjs && docker compose --env-file .env.demo -p orthosathi_demo up -d --build --wait",
+    "demo:stop": "docker compose --env-file .env.demo -p orthosathi_demo down",
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
+    "start": "next start",
+    "check": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "next": "16.5.3",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "@supabase/supabase-js": "^2",
+    "lucide-react": "^0.577.0",
+    "recharts": "^3",
+    "zod": "^4",
+    "@radix-ui/react-dialog": "^1",
+    "@radix-ui/react-slot": "^1",
+    "class-variance-authority": "^0.7",
+    "tailwind-merge": "^3",
+    "clsx": "^2",
+    "@fontsource-variable/inter": "^5",
+    "@fontsource/hind-siliguri": "^5"
+  },
+  "devDependencies": {
+    "typescript": "^5",
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "tailwindcss": "^4",
+    "@tailwindcss/postcss": "^4",
+    "tsx": "^4",
+    "fake-indexeddb": "^6",
+    "@electric-sql/pglite": "^0.3.10",
+    "prettier": "^3"
+  }
+}
