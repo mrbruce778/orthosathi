@@ -367,7 +367,7 @@ function Explain({ id, outcome }: { id: number; outcome?: string }) {
   );
 }
 export function Learn() {
-  const { d, s, t, bn, num, save, api, notify, busy } = useApp(),
+  const { d, s, t, bn, num, save, api, notify, busy, go } = useApp(),
     lang = bn ? "bn" : "en";
   const [id, set] = useState<number>(),
     [stage, next] = useState(0),
@@ -550,6 +550,21 @@ export function Learn() {
         {t("Your learning path", "আপনার শিক্ষার পথ")} ·{" "}
         {num(Object.values(s.progress).filter((v) => v === 3).length)}/{num(15)}
       </h2>
+      <Panel
+        title={t("Insurance challenge", "বীমা চ্যালেঞ্জ")}
+        action={<ShieldCheck className="text-emerald-600" />}
+      >
+        <p className="mb-4">
+          {t(
+            "Make household protection decisions, work out a health claim and spot under-insurance. No real money or insurance is involved.",
+            "পরিবারের সুরক্ষার সিদ্ধান্ত নিন, স্বাস্থ্যবীমার দাবি হিসাব করুন এবং অপর্যাপ্ত বীমা চিনুন। এখানে আসল টাকা বা বীমা জড়িত নয়।",
+          )}
+        </p>
+        <Button onClick={() => go(7)}>
+          <Sparkles size={16} />
+          {t("Play the challenge", "চ্যালেঞ্জ খেলুন")}
+        </Button>
+      </Panel>
       <div className="course-grid">
         {courses
           .map((c, i) => i)
@@ -596,13 +611,193 @@ export function Learn() {
   );
 }
 
+type InsuranceRound = {
+  title: string;
+  prompt: string;
+  choices: [string, string];
+  correct: number;
+  explanation: string;
+};
+function InsuranceQuest({ back }: { back: () => void }) {
+  const { t, num } = useApp();
+  const [round, setRound] = useState(0),
+    [score, setScore] = useState(0),
+    [selected, select] = useState<number>(),
+    [done, finish] = useState(false);
+  const rounds: InsuranceRound[] = [
+    {
+      title: t("Small costs or a major shock?", "ছোট খরচ, নাকি বড় বিপদ?"),
+      prompt: t(
+        "A family has small, frequent clinic costs and a rare risk of a very large hospital bill. Which plan fits?",
+        "একটি পরিবারের ছোট চিকিৎসা খরচ বারবার হয়, আর বড় হাসপাতাল খরচের ঝুঁকি কম হলেও অনেক বেশি। কোন পরিকল্পনাটি মানানসই?",
+      ),
+      choices: [
+        t("Keep savings for routine costs; consider insurance for a ruinous bill", "নিয়মিত খরচে সঞ্চয় রাখুন; বড় বিপদে বীমা বিবেচনা করুন"),
+        t("Insure every small cost and ignore the risk of a major bill", "প্রতিটি ছোট খরচে বীমা নিন, বড় খরচের ঝুঁকি উপেক্ষা করুন"),
+      ],
+      correct: 0,
+      explanation: t(
+        "Retain small, frequent costs with a reserve and consider transferring rare, severe risks. Avoiding hazards and reducing their likelihood also matter. An emergency fund can help with deductibles, exclusions and delayed claims.",
+        "ছোট ও ঘনঘন খরচ সঞ্চয় থেকে মেটান; বিরল কিন্তু বড় ঝুঁকি বীমায় স্থানান্তরের কথা ভাবুন। ঝুঁকি এড়ানো ও কমানোও গুরুত্বপূর্ণ। জরুরি তহবিল ডিডাক্টিবল, বাদ দেওয়া খরচ ও দাবি পেতে দেরিতেও কাজে লাগে।",
+      ),
+    },
+    {
+      title: t("Health claim calculator", "স্বাস্থ্যবীমার দাবি হিসাব"),
+      prompt: t(
+        "A BDT 500,000 bill includes BDT 50,000 excluded costs. The policy has a BDT 20,000 deductible, 10% coinsurance and a BDT 100,000 stop-loss. What does the family pay?",
+        "৫,০০,০০০ টাকার বিলে ৫০,০০০ টাকার বাদ দেওয়া খরচ আছে। পলিসিতে ২০,০০০ টাকা ডিডাক্টিবল, ১০% কো-ইনশিওরেন্স এবং ১,০০,০০০ টাকার স্টপ-লস আছে। পরিবার কত দেবে?",
+      ),
+      choices: [t("BDT 63,000", "৳ ৬৩,০০০"), t("BDT 113,000", "৳ ১,১৩,০০০")],
+      correct: 1,
+      explanation: t(
+        "Covered costs are BDT 450,000. The family pays BDT 20,000 deductible plus 10% of BDT 430,000 (BDT 43,000), then BDT 50,000 excluded costs: BDT 113,000 total. The stop-loss is not reached.",
+        "আচ্ছাদিত খরচ ৪,৫০,০০০ টাকা। পরিবার দেয় ২০,০০০ টাকা ডিডাক্টিবল এবং ৪,৩০,০০০ টাকার ১০% অর্থাৎ ৪৩,০০০ টাকা; সঙ্গে ৫০,০০০ টাকা বাদ দেওয়া খরচ। মোট ১,১৩,০০০ টাকা। স্টপ-লস সীমায় পৌঁছায়নি।",
+      ),
+    },
+    {
+      title: t("Find the life protection gap", "জীবনবীমার সুরক্ষা-ঘাটতি"),
+      prompt: t(
+        "A family's estimated needs are BDT 6,800,000. Savings and existing cover total BDT 1,800,000. What gap remains?",
+        "পরিবারটির আনুমানিক প্রয়োজন ৬৮,০০,০০০ টাকা। সঞ্চয় ও বর্তমান বীমা মিলিয়ে ১৮,০০,০০০ টাকা। ঘাটতি কত?",
+      ),
+      choices: [t("BDT 5,000,000", "৳ ৫০,০০,০০০"), t("BDT 8,600,000", "৳ ৮৬,০০,০০০")],
+      correct: 0,
+      explanation: t(
+        "Subtract existing resources from estimated family needs: BDT 6,800,000 − BDT 1,800,000 = BDT 5,000,000. Life cover is mainly for dependants' protection; compare affordable term and savings-type options by their terms rather than treating cover as guaranteed investment.",
+        "পরিবারের আনুমানিক প্রয়োজন থেকে বর্তমান সম্পদ বাদ দিন: ৬৮,০০,০০০ − ১৮,০০,০০০ = ৫০,০০,০০০ টাকা। জীবনবীমার মূল উদ্দেশ্য নির্ভরশীলদের সুরক্ষা; বীমাকে নিশ্চিত বিনিয়োগ না ধরে সামর্থ্য ও শর্ত অনুযায়ী মেয়াদি ও সঞ্চয়ধর্মী পলিসি তুলনা করুন।",
+      ),
+    },
+    {
+      title: t("Whose loss is covered?", "কার ক্ষতির সুরক্ষা?"),
+      prompt: t(
+        "A shop's insured stock is damaged by a covered fire. Is this property or liability cover?",
+        "দোকানের বীমাকৃত পণ্য আগুনে ক্ষতিগ্রস্ত হয়েছে। এটি সম্পত্তি বীমা, নাকি দায়বীমা?",
+      ),
+      choices: [
+        t("Property cover: the insured's own property", "সম্পত্তি বীমা: নিজের বীমাকৃত সম্পদ"),
+        t("Liability cover: legal responsibility to another party", "দায়বীমা: অন্য পক্ষের কাছে আইনি দায়"),
+      ],
+      correct: 0,
+      explanation: t(
+        "Property cover protects specified things you own. Liability cover applies to covered legal responsibility for injury or damage to someone else, subject to the policy.",
+        "সম্পত্তি বীমা নিজের নির্দিষ্ট সম্পদের সুরক্ষা দেয়। পলিসির শর্তসাপেক্ষে অন্যের ক্ষতি বা আঘাতের জন্য আইনি দায় হলে দায়বীমা প্রযোজ্য হতে পারে।",
+      ),
+    },
+    {
+      title: t("Spot under-insurance", "অপর্যাপ্ত বীমা চিনুন"),
+      prompt: t(
+        "A property worth BDT 10,000,000 is insured for BDT 5,000,000. With an average clause, a covered BDT 2,000,000 loss is scaled by 5/10. What is the insurer's share?",
+        "১,০০,০০,০০০ টাকা মূল্যের সম্পত্তির বীমা ৫০,০০,০০০ টাকার। অ্যাভারেজ ক্লজ অনুযায়ী ২০,০০,০০০ টাকার আচ্ছাদিত ক্ষতিতে ৫/১০ অনুপাত প্রয়োগ হয়। বীমাকারীর অংশ কত?",
+      ),
+      choices: [t("BDT 1,000,000", "৳ ১০,০০,০০০"), t("BDT 2,000,000", "৳ ২০,০০,০০০")],
+      correct: 0,
+      explanation: t(
+        "The insured value is half the property's value, so the example's average clause pays 2,000,000 × 5/10 = BDT 1,000,000. The owner bears the rest. Check the actual wording because clauses vary.",
+        "বীমাকৃত মূল্য সম্পত্তির মূল্যের অর্ধেক। উদাহরণের অ্যাভারেজ ক্লজে ২০,০০,০০০ × ৫/১০ = ১০,০০,০০০ টাকা দেওয়া হয়; বাকিটা মালিকের। শর্ত ভিন্ন হতে পারে, তাই আসল পলিসি দেখুন।",
+      ),
+    },
+    {
+      title: t("Pause before you sign", "সই করার আগে যাচাই করুন"),
+      prompt: t(
+        "An agent promises guaranteed high returns and offers to fill in your health details. What is the safer response?",
+        "একজন এজেন্ট নিশ্চিত উচ্চ মুনাফার প্রতিশ্রুতি দিয়ে আপনার স্বাস্থ্যতথ্য নিজে পূরণ করতে চান। নিরাপদ পদক্ষেপ কী?",
+      ),
+      choices: [
+        t("Pause; verify the insurer, read exclusions and complete details truthfully", "থামুন; বীমাকারী যাচাই করুন, বাদ দেওয়া শর্ত পড়ুন, সঠিক তথ্য নিজে দিন"),
+        t("Sign quickly because the return is guaranteed", "মুনাফা নিশ্চিত বলা হয়েছে, তাই দ্রুত সই করুন"),
+      ],
+      correct: 0,
+      explanation: t(
+        "Check the insurer's current licence and policy terms, including exclusions, waiting periods, limits and surrender costs. Keep copies and receipts. An agent's promise does not replace the contract.",
+        "বীমাকারীর বর্তমান লাইসেন্স ও পলিসির শর্ত যাচাই করুন—বাদ, অপেক্ষার সময়, সীমা ও আগাম সমর্পণের খরচসহ। কাগজ ও রসিদ রাখুন। এজেন্টের প্রতিশ্রুতি চুক্তির বিকল্প নয়।",
+      ),
+    },
+    {
+      title: t("A claim starts after a loss", "ক্ষতির পর দাবি জানান"),
+      prompt: t(
+        "After a covered accident, what should the policyholder do first?",
+        "বীমার আওতায় থাকা দুর্ঘটনার পর পলিসিধারীর প্রথমে কী করা উচিত?",
+      ),
+      choices: [
+        t("Ensure safety, notify the insurer, document the loss and keep records", "নিরাপত্তা নিশ্চিত করুন, বীমাকারীকে জানান, ক্ষতির প্রমাণ ও নথি রাখুন"),
+        t("Wait until renewal and discard receipts", "নবায়নের সময় পর্যন্ত অপেক্ষা করুন, রসিদ ফেলে দিন"),
+      ],
+      correct: 0,
+      explanation: t(
+        "Put safety first, prevent further damage when safe, notify the insurer promptly and keep photos, receipts and claim records. Follow the policy's required process and documents.",
+        "আগে নিরাপত্তা নিশ্চিত করুন। নিরাপদ হলে আরও ক্ষতি ঠেকান, দ্রুত বীমাকারীকে জানান এবং ছবি, রসিদ ও দাবির নথি রাখুন। পলিসির প্রয়োজনীয় ধাপ ও কাগজপত্র অনুসরণ করুন।",
+      ),
+    },
+  ];
+  const current = rounds[round];
+  function answer(i: number) {
+    if (selected !== undefined) return;
+    select(i);
+    if (i === current.correct) setScore((v) => v + 1);
+  }
+  return (
+    <Panel
+      title={t("Insurance challenge", "বীমা চ্যালেঞ্জ")}
+      action={<span className="badge">{num(score * 100)} XP</span>}
+    >
+      <div className="stack">
+        {done ? (
+          <>
+            <div className="notice stack">
+              <h2>{t("Challenge complete!", "চ্যালেঞ্জ শেষ!")}</h2>
+              <p>{t("Score", "স্কোর")} · {num(score)}/{num(rounds.length)} · {num(score * 100)} XP</p>
+              <p>
+                {score === rounds.length
+                  ? t("Risk-ready: excellent work.", "ঝুঁকি-সচেতন: দারুণ করেছেন।")
+                  : score >= 4
+                    ? t("Careful planner: review any missed rounds and play again.", "সতর্ক পরিকল্পনাকারী: ভুল হওয়া ধাপগুলো দেখে আবার খেলুন।")
+                    : t("Keep learning: replay the challenge to build confidence.", "শিখতে থাকুন: আত্মবিশ্বাস বাড়াতে আবার খেলুন।")}
+              </p>
+            </div>
+            <div className="actions flex-wrap">
+              <Button onClick={() => { setRound(0); setScore(0); select(undefined); finish(false); }}>
+                {t("Play again", "আবার খেলুন")}
+              </Button>
+              <Button variant="outline" onClick={back}>{t("Back to activities", "অনুশীলনে ফিরুন")}</Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="track">
+              <div style={{ width: ((round + (selected === undefined ? 0 : 1)) * 100) / rounds.length + "%" }} />
+            </div>
+            <small>{t("Round", "ধাপ")} {num(round + 1)} / {num(rounds.length)}</small>
+            <h2>{current.title}</h2>
+            <p>{current.prompt}</p>
+            {current.choices.map((choice, i) => (
+              <Button key={choice} variant="outline" disabled={selected !== undefined} onClick={() => answer(i)}>
+                {choice}
+              </Button>
+            ))}
+            {selected !== undefined && (
+              <div className="notice stack" role="status">
+                <b>{selected === current.correct ? t("Correct · +100 XP", "সঠিক · +১০০ XP") : t("Not quite · review this", "পুরোপুরি নয় · ব্যাখ্যাটি দেখুন")}</b>
+                <p>{current.explanation}</p>
+                <Button onClick={() => { if (round === rounds.length - 1) finish(true); else setRound((v) => v + 1); select(undefined); }}>
+                  {round === rounds.length - 1 ? t("See my result", "ফল দেখুন") : t("Next round", "পরের ধাপ")}
+                </Button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
 type Round = { day: number; cash: string; savings: string; scene: number[] };
 export function Practice() {
   const { api, t, num, money, notify } = useApp();
   const [round, set] = useState<Round>(),
     [last, remember] = useState<Round>(),
     [choices, update] = useState<number[]>([]),
-    [busy, wait] = useState(false);
+    [busy, wait] = useState(false),
+    [mode, chooseMode] = useState<"select" | "household" | "insurance">("select");
   async function run(list: number[]) {
     wait(true);
     try {
@@ -666,6 +861,51 @@ export function Practice() {
       t("Buy extras", "বাড়তি কিনুন"),
     ],
   ];
+  if (mode === "insurance")
+    return (
+      <div className="stack">
+        <button className="link" onClick={() => chooseMode("select")}>
+          ← {t("All activities", "সব অনুশীলন")}
+        </button>
+        <InsuranceQuest back={() => chooseMode("select")} />
+      </div>
+    );
+  if (mode === "select")
+    return (
+      <div className="stack">
+        <Panel title={t("Choose a practice", "অনুশীলন বাছুন")}>
+          <div className="course-grid">
+            <section className="notice stack">
+              <Coins className="text-emerald-700" />
+              <h2>{t("30 days in a virtual household", "একটি কাল্পনিক পরিবারের ৩০ দিন")}</h2>
+              <p>
+                {t(
+                  "Practice ten household situations across three rounds. No real money changes hands.",
+                  "তিন ধাপে পরিবারের দশটি পরিস্থিতি অনুশীলন করুন। আসল টাকা লেনদেন হয় না।",
+                )}
+              </p>
+              <Button onClick={() => chooseMode("household")}>
+                {t("Open household simulator", "পারিবারিক সিমুলেটর খুলুন")}
+              </Button>
+            </section>
+            <section className="notice stack">
+              <ShieldCheck className="text-emerald-700" />
+              <h2>{t("Insurance challenge", "বীমা চ্যালেঞ্জ")}</h2>
+              <p>
+                {t(
+                  "Seven rounds on risk choices, health claims, life cover, property and claims.",
+                  "ঝুঁকির সিদ্ধান্ত, স্বাস্থ্যবীমার দাবি, জীবনবীমা, সম্পত্তি ও দাবি জানানো নিয়ে সাত ধাপ।",
+                )}
+              </p>
+              <Button onClick={() => chooseMode("insurance")}>
+                <Sparkles size={16} />
+                {t("Start challenge", "চ্যালেঞ্জ শুরু করুন")}
+              </Button>
+            </section>
+          </div>
+        </Panel>
+      </div>
+    );
   if (!round)
     return (
       <Panel
@@ -682,6 +922,9 @@ export function Practice() {
         </p>
         <Button disabled={busy} onClick={() => run([])}>
           {t("Start practice", "শুরু করুন")}
+        </Button>
+        <Button variant="outline" onClick={() => chooseMode("select")}>
+          {t("Back to activities", "অনুশীলনে ফিরুন")}
         </Button>
       </Panel>
     );
