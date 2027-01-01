@@ -10,7 +10,12 @@ from .policy import RequestPlan, Explanation, Review, verified, validate_message
 from .privacy import PrivateInput, minimize
 from .transactions import amounts, preview
 
-KEY = os.getenv("GEMINI_API_KEY")
+KEYS = tuple(
+    key.strip()
+    for key in (os.getenv("GEMINI_API_KEY"), os.getenv("GEMINI_API_KEY_2"))
+    if key and key.strip()
+)
+KEY = bool(KEYS)
 MODEL = os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite"
 
 
@@ -19,37 +24,45 @@ class ServiceFailure(Exception):
 
 
 def gemini(task, data, schema):
-    result = httpx.post(
-        f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent",
-        headers={"x-goog-api-key": KEY},
-        json={
-            "systemInstruction": {"parts": [{"text": task}]},
-            "contents": [
-                {
-                    "role": "user",
-                    "parts": [{"text": json.dumps(data, ensure_ascii=False)}],
-                }
-            ],
-            "generationConfig": {
-                "responseMimeType": "application/json",
-                "responseJsonSchema": schema.model_json_schema(),
-                "temperature": 0.2,
-            },
-        },
-        timeout=20,
-    )
-    if not result.is_success:
-        raise ServiceFailure(
-            {
-                400: "configuration",
-                401: "configuration",
-                403: "configuration",
-                404: "configuration",
-                429: "limit",
-            }.get(result.status_code, "unavailable")
-        )
-    parts = result.json()["candidates"][0]["content"]["parts"]
-    return json.loads("".join(p["text"] for p in parts if not p.get("thought")))
+    failure = None
+    for key in KEYS:
+        try:
+            result = httpx.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent",
+                headers={"x-goog-api-key": key},
+                json={
+                    "systemInstruction": {"parts": [{"text": task}]},
+                    "contents": [
+                        {
+                            "role": "user",
+                            "parts": [{"text": json.dumps(data, ensure_ascii=False)}],
+                        }
+                    ],
+                    "generationConfig": {
+                        "responseMimeType": "application/json",
+                        "responseJsonSchema": schema.model_json_schema(),
+                        "temperature": 0.2,
+                    },
+                },
+                timeout=20,
+            )
+            if not result.is_success:
+                raise ServiceFailure(
+                    {
+                        400: "configuration",
+                        401: "configuration",
+                        403: "configuration",
+                        404: "configuration",
+                        429: "limit",
+                    }.get(result.status_code, "unavailable")
+                )
+            parts = result.json()["candidates"][0]["content"]["parts"]
+            return json.loads("".join(p["text"] for p in parts if not p.get("thought")))
+        except (ServiceFailure, httpx.HTTPError, ValueError, KeyError, IndexError) as exc:
+            failure = exc
+    if failure:
+        raise failure
+    raise ServiceFailure("configuration")
 
 
 def generate(task, data, model):
