@@ -476,6 +476,15 @@ export function Learn() {
                       </button>
                     )}
                     <Source id={id} />
+                    {id === 8 && (
+                      <a
+                        className="link"
+                        href="/learning/CST333_Week07.pptx"
+                        download
+                      >
+                        {t("Download the full Week 7 slides", "সম্পূর্ণ Week 7 স্লাইড ডাউনলোড করুন")}
+                      </a>
+                    )}
                   </div>
                   <Explain id={id} />
                   <Button
