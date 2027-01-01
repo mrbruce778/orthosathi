@@ -27,6 +27,7 @@ import {
   LoaderCircle,
   House,
   BookOpenText,
+  Github,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -52,6 +53,7 @@ import {
 } from "@/components/forms";
 import { Plans, PlanDialog, Compare } from "@/components/plans";
 import { Learn, Assistant, Practice, Admin } from "@/components/learning";
+import { Developer } from "@/components/developer";
 
 const supa = process.env.NEXT_PUBLIC_SUPABASE_URL
   ? createClient(
@@ -72,6 +74,7 @@ const icons = [
   ChartNoAxesCombined,
   Settings,
   ShieldCheck,
+  Github,
 ];
 const today = () =>
   new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Dhaka" }).format(
@@ -112,6 +115,7 @@ export default function App() {
         "রিপোর্ট",
         "সেটিংস",
         "প্রশাসন",
+        "ডেভেলপার ও ওপেন সোর্স",
       ]
     : [
         "Overview",
@@ -126,6 +130,7 @@ export default function App() {
         "Reports",
         "Settings",
         "Administration",
+        "Developer & open source",
       ];
   const word = (v: string) =>
     bn ? words[v] || v : v?.charAt(0).toUpperCase() + v?.slice(1);
@@ -564,6 +569,7 @@ export default function App() {
             <hr />
             {nav(10)}
             {data.admin && nav(11)}
+            {nav(12)}
           </nav>
           <button className="askcard" onClick={() => go(8)}>
             <span className="font-bold flex gap-1.5 items-center">
@@ -740,6 +746,8 @@ export default function App() {
                   <SettingsPage />
                 ) : page === 11 && data.admin ? (
                   <Admin />
+                ) : page === 12 ? (
+                  <Developer />
                 ) : null}
                 <div hidden={page !== 8}>
                   <Assistant
